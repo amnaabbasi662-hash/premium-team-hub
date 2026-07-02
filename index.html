@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dynamic Team Workspace</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    /* Add a custom fade-in tracking utility for rendering states */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-card { animation: fadeIn 0.4s ease forwards; }
+  </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 antialiased font-sans">
+
+  <main class="max-w-6xl mx-auto px-4 py-12">
+    <!-- Header Section -->
+    <header class="text-center mb-10">
+      <h1 class="text-4xl font-extrabold text-slate-900 tracking-tight mb-2">Our Innovative Team</h1>
+      <p class="text-slate-600 max-w-md mx-auto text-sm sm:text-base">Filter or look up our core specialists instantly through dynamic real-time querying.</p>
+    </header>
+
+    <!-- Controls Menu Container (Filter + Search) -->
+    <section class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/60 mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <!-- Role Filters -->
+      <div id="filter-container" class="flex flex-wrap gap-2 items-center">
+        <button data-role="all" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow-xs transition-all duration-200 cursor-pointer">All Roles</button>
+        <button data-role="Developer" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all duration-200 cursor-pointer">Developers</button>
+        <button data-role="Designer" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all duration-200 cursor-pointer">Designers</button>
+        <button data-role="Manager" class="filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all duration-200 cursor-pointer">Managers</button>
+      </div>
+
+      <!-- Search Box Input -->
+      <div class="relative w-full md:w-72">
+        <input 
+          type="text" 
+          id="search-input" 
+          placeholder="Search members by name..." 
+          class="w-full pl-4 pr-4 py-2 text-sm border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-slate-50/50 transition-all"
+        />
+      </div>
+    </section>
+
+    <!-- Error/Loading states container -->
+    <div id="status-message" class="text-center text-lg font-medium text-slate-400 py-12 hidden">Loading team engine...</div>
+
+    <!-- Dynamic Grid Grid Layout -->
+    <div id="team-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+      <!-- JavaScript will append cards inside here -->
+    </div>
+  </main>
+
+  <!-- Reusable Profile Detail Modal Structure -->
+  <div id="profile-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden transform scale-95 transition-transform duration-300 relative border border-slate-100">
+      <!-- Close Button Icon -->
+      <button id="close-modal-btn" class="absolute top-4 right-4 bg-slate-100 hover:bg-slate-200 text-slate-500 p-2 rounded-full transition cursor-pointer">
+        ✕
+      </button>
+      <div id="modal-content" class="p-6 sm:p-8">
+        <!-- Rendered inside script dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State Tracking variables to combine dynamic searches + selections
+    let globalTeamData = [];
+    let activeRoleFilter = "all";
+    let activeSearchQuery = "";
+
+    const grid = document.getElementById('team-grid');
+    const statusMessage = document.getElementById('status-message');
+    const searchInput = document.getElementById('search-input');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const modal = document.getElementById('profile-modal');
+    const modalContent = document.getElementById('modal-content');
+    const closeModalBtn = document.getElementById('close-modal-btn');
+
+    // Fetch initial Data Array from local directory 
+    async function initApp() {
+      statusMessage.classList.remove('hidden');
+      try {
+        const response = await fetch('team.json');
+        if (!response.ok) throw new Error(`HTTP error status: ${response.status}`);
+        
+        globalTeamData = await response.json();
+        statusMessage.classList.add('hidden');
+        
+        renderTeam(); // Initial Render setup
+      } catch (error) {
+        console.error("Initialization Failed:", error);
+        statusMessage.textContent = "Unable to fetch staff indexes. Verify file server configurations.";
+        statusMessage.className = "text-center text-red-500 font-medium py-12";
+      }
+    }
+
+    // Process criteria rulesets and append cards
+    function renderTeam() {
+      grid.innerHTML = '';
+      
+      // Filter step combining Role criteria AND active text matching strings
+      const filteredData = globalTeamData.filter(member => {
+        const matchesRole = activeRoleFilter === "all" || member.role === activeRoleFilter;
+        const matchesSearch = member.name.toLowerCase().includes(activeSearchQuery.toLowerCase());
+        return matchesRole && matchesSearch;
+      });
+
+      if (filteredData.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center text-slate-400 py-12">No matching team members found.</div>`;
+        return;
+      }
+
+      // Card Creation Processing Matrix Loop
+      filteredData.forEach((member, index) => {
+        const card = document.createElement('div');
+        // Custom Tailwind utilities tracking layouts, smooth card escalations and transformations
+        card.className = "animate-card bg-white rounded-2xl shadow-xs border border-slate-100 overflow-hidden hover:shadow-md hover:-translate-y-1 transition-all duration-300 flex flex-col cursor-pointer group";
+        // Stagger visual delay using clean script styling injections
+        card.style.animationDelay = `${index * 50}ms`;
+
+        card.innerHTML = `
+          <div class="relative overflow-hidden bg-slate-100 h-48">
+            <!-- Feature 5: Native implementation of high efficiency Lazy Loading -->
+            <img 
+              class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500" 
+              src="${member.image_url}" 
+              alt="${member.name}" 
+              loading="lazy" 
+            />
+          </div>
+          <div class="p-5 flex-grow flex flex-col">
+            <span class="text-xs font-bold text-indigo-600 tracking-wider uppercase mb-1">${member.role}</span>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">${member.name}</h3>
+            <p class="text-slate-600 text-sm line-clamp-2 mt-2 leading-relaxed mb-4 flex-grow">${member.bio}</p>
+            
+            <div class="text-xs font-semibold text-slate-400 group-hover:text-indigo-600 flex items-center gap-1 transition-colors mt-auto pt-3 border-t border-slate-50">
+              View Profile Space →
+            </div>
+          </div>
+        `;
+
+        // Intercept action click properties to populate information modal parameters
+        card.addEventListener('click', () => openModal(member));
+        grid.appendChild(card);
+      });
+    }
+
+    // Dynamic filtering via Search Field entry strings
+    searchInput.addEventListener('input', (e) => {
+      activeSearchQuery = e.target.value;
+      renderTeam();
+    });
+
+    // Handle Filter Tab UI transformations and switch array indexes
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        // Reset old button designs classes manually
+        filterButtons.forEach(b => {
+          b.className = "filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition-all duration-200 cursor-pointer";
+        });
+        
+        // Highlight active clicked element configuration state styling
+        e.target.className = "filter-btn px-4 py-1.5 text-sm font-medium rounded-lg bg-indigo-600 text-white shadow-xs transition-all duration-200 cursor-pointer";
+        
+        activeRoleFilter = e.target.getAttribute('data-role');
+        renderTeam();
+      });
+    });
+
+    // Core Event Actions managing full detailed modal overlays
+    function openModal(member) {
+      modalContent.innerHTML = `
+        <div class="flex flex-col items-center text-center">
+          <img class="w-24 h-24 rounded-full object-cover shadow-inner mb-4 border-2 border-indigo-100" src="${member.image_url}" alt="${member.name}">
+          <span class="text-xs font-bold text-indigo-600 tracking-wider uppercase bg-indigo-50 px-2.5 py-1 rounded-full mb-2">${member.role}</span>
+          <h2 class="text-2xl font-bold text-slate-900 mb-2">${member.name}</h2>
+          <p class="text-slate-600 text-sm leading-relaxed mb-6 px-2">${member.full_bio}</p>
+          
+          <div class="flex gap-3 w-full border-t border-slate-100 pt-4 mt-2 justify-center">
+            <a href="${member.social_links.linkedin}" target="_blank" class="px-4 py-2 text-xs font-semibold text-white bg-[#0077b5] rounded-lg hover:opacity-90 transition shadow-xs">LinkedIn Profile</a>
+            <a href="${member.social_links.github}" target="_blank" class="px-4 py-2 text-xs font-semibold text-white bg-[#24292e] rounded-lg hover:opacity-90 transition shadow-xs">GitHub Profile</a>
+          </div>
+        </div>
+      `;
+
+      // Trigger standard web CSS transition rulesets smoothly by extracting structural classes 
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        modal.firstElementChild.classList.remove('scale-95');
+      }, 10);
+    }
+
+    function closeModal() {
+      modal.classList.add('opacity-0');
+      modal.firstElementChild.classList.add('scale-95');
+      setTimeout(() => {
+        modal.classList.add('hidden');
+      }, 300); // Wait out standard timing window durations
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    // Dismiss structural windows if hitting shaded background zones safely
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+    // Bootstrap execution logic sequence
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
